@@ -80,9 +80,13 @@ def status(repo, sha, edition, pins, pulls, issues, runs):
 
 def inspect(repo, sha, edition, today):
     root = f"repos/Immutive/{repo}/"
-    issues = api(root + "issues?state=open&per_page=100", pages=True)
+    # The issues endpoint may include PRs or lag behind the pulls endpoint.
+    issues = [i for i in api(root + "issues?state=open&per_page=100", pages=True)
+              if "pull_request" not in i]
+    opened = api(root + "pulls?state=open&per_page=100", pages=True)
+    rows = issues + [dict(p, pull_request={}) for p in opened]
     milestones = api(root + "milestones?state=all&per_page=100", pages=True)
-    warnings = process.audit(repo, issues, milestones, today)
+    warnings = process.audit(repo, rows, milestones, today)
     head = api(root + "commits/main")["sha"]
     pins, files = [], []
     for path in FILES:
@@ -106,11 +110,19 @@ def inspect(repo, sha, edition, today):
     if len(pulls) == 1 and pulls[0].get("merged_at"):
         workflow, commit = PRODUCT[repo][1], pulls[0]["merge_commit_sha"]
         runs = api(root + f"actions/workflows/{workflow}/runs?event=push&head_sha={commit}")["workflow_runs"]
+        # A completed tracking issue is absent from the active list. Keep its historical proof.
+        target = PRODUCT[repo][0]
+        if not any(i["number"] == target for i in issues):
+            issues = issues + [api(root + f"issues/{target}")]
     verdict, ok = status(repo, sha, edition, pins, pulls, issues, runs)
     if not ok and any(item is None for item in pins):
         verdict += "・固定リンクまたは運用欄の不備"
-    count = sum("pull_request" not in item for item in issues)
-    summary = f"Issue {count} ・ PR {len(issues) - count} ・ マイルストーン {len(milestones)}"
+    count = len(rows) - len(opened)
+    for pr in opened:
+        ref = pr["head"]["ref"]
+        if re.fullmatch(r"automation/policy-[0-9a-f]{12}", ref) and ref != expected:
+            warnings.append(f"PR #{int(pr['number'])} は以前の方針の更新候補です")
+    summary = f"未完了 Issue {count} ・ 未統合 PR {len(opened)} ・ マイルストーン全 {len(milestones)}"
     return verdict, ok, summary, warnings
 
 
@@ -141,7 +153,9 @@ def report(sha, edition, now, changed):
             print("\n".join(warnings[20:]))
     run = os.getenv("GITHUB_RUN_ID", "")
     log = f" ・ [実行記録](https://github.com/Immutive/.github/actions/runs/{run})" if run.isdigit() else ""
-    lines.extend(["", *notes, "", f"監査日時　{now:%Y-%m-%d %H:%M} UTC{log}"])
+    if notes:
+        lines.extend(["", *notes])
+    lines.extend(["", f"監査日時　{now:%Y-%m-%d %H:%M} UTC{log}"])
     return "\n".join(lines), errors
 
 

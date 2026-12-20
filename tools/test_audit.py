@@ -1,3 +1,4 @@
+import base64
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -48,6 +49,22 @@ class AdoptionTests(unittest.TestCase):
                      [dict(CI, head_branch="test")], [CI, dict(CI, id=6, conclusion="failure")],
                      [dict(CI, status="queued", conclusion=None)]):
             self.assertFalse(self.check(runs=runs))
+
+    @patch("audit.api")
+    def test_open_pr_is_audited_even_if_issue_list_omits_it(self, api):
+        expected = audit.branch(SHA)
+        pr = dict(PR, state="open", merged_at=None, body="未記入", base={"ref": "main"},
+                  head={"ref": expected, "label": "Immutive:" + expected})
+        file = {"content": base64.b64encode(b"missing").decode()}
+        for mixed in ([], [dict(pr, pull_request={})]):
+            def get(path, **kwargs):
+                return {"issues": mixed, "pulls": [pr], "milestones": [],
+                        "commits": {"sha": BASE}, "contents": file}[path.split("/")[3].split("?")[0]]
+            api.side_effect = get
+            _, ok, summary, warnings = audit.inspect("StructuralView", SHA, "第2版", datetime.now().date())
+            self.assertFalse(ok)
+            self.assertIn("PR 1", summary)
+            self.assertEqual(sum("PR #91" in w for w in warnings), 1)
 
     @patch("audit.inspect")
     def test_partial_failure_and_delay(self, inspect):

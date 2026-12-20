@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 
+import propose
+
 
 REFS = {"StructuralView": "Refs #206 POLICY", "ValueCollections": "Refs #7"}
 PATHS = {"AGENTS.md", ".github/pull_request_template.md"}
@@ -56,6 +58,10 @@ def gh(path, data=None):
         args, input=None if data is None else json.dumps(data).encode()))
 
 
+def policy_head():
+    return propose.git(propose.ROOT, "rev-parse", "HEAD").strip()
+
+
 def submit(repo, plan):
     root = f"repos/Immutive/{repo}"
     branch, base = plan["branch"], plan["base"]
@@ -83,6 +89,8 @@ def submit(repo, plan):
         "author": author, "committer": author})
     if gh(f"{root}/git/ref/heads/main")["object"]["sha"] != base:
         raise ValueError("作業中に main が更新されました。再評価してください")
+    if gh("repos/Immutive/.github/git/ref/heads/main")["object"]["sha"] != policy_head():
+        raise ValueError("方針側の main が更新されました。最新の状態を取得して再評価してください")
     gh(f"{root}/git/refs", {"ref": f"refs/heads/{branch}", "sha": commit["sha"]})
     pr = gh(f"{root}/pulls", {"head": branch, "base": "main", "title": plan["title"],
                              "body": plan["body"], "draft": plan["draft"]})

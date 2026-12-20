@@ -74,9 +74,9 @@ class SubmitTest(unittest.TestCase):
     def test_explicit_apply_creates_draft_on_new_branch(self, run, read):
         run.side_effect = [json.dumps(r).encode() for r in (
             PLAN, MAIN, [], [], USER, TREE, COMMIT, {"object": {"sha": PLAN["base"]}},
-            {}, {"html_url": "url"})]
+            {"object": {"sha": PLAN["sha"]}}, {}, {"html_url": "url"})]
         output = io.StringIO()
-        with redirect_stdout(output):
+        with redirect_stdout(output), patch("submit.policy_head", return_value=PLAN["sha"]):
             submit.main(["/tmp/checkout", VC, "review.json", "--apply"])
         self.assertEqual(json.loads(output.getvalue())["url"], "url")
         posts = [(args[0][4], json.loads(kw["input"])) for args, kw in run.call_args_list
@@ -103,6 +103,14 @@ class SubmitTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     submit.submit(VC, submit.prepare(VC, PLAN, REVIEW))
                 self.assertTrue(all(len(c.args) == 1 for c in gh.call_args_list))
+
+    def test_stale_policy_stops_before_creating_branch(self):
+        replies = [MAIN, [], [], USER, TREE, COMMIT, {"object": {"sha": PLAN["base"]}},
+                   {"object": {"sha": "f" * 40}}]
+        with patch("submit.gh", side_effect=replies) as gh, patch("submit.policy_head", return_value=PLAN["sha"]):
+            with self.assertRaisesRegex(ValueError, "方針"):
+                submit.submit(SV, submit.prepare(SV, PLAN, REVIEW))
+            self.assertTrue(gh.call_args.args[0].endswith(".github/git/ref/heads/main"))
 
     def test_concurrent_main_change_stops_before_ref(self):
         replies = [MAIN, [], [], USER, TREE, COMMIT, {"object": {"sha": "f" * 40}}]
