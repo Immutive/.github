@@ -1,0 +1,184 @@
+"""Read public product metadata. The sole write target is Immutive/.github#1."""
+import argparse
+import base64
+import json
+import os
+import re
+import subprocess
+from datetime import datetime, timezone
+from urllib.parse import quote
+
+import process
+from propose import FILES, POLICY, REPOS, branch, pin, revision, check_adoption
+from submit import FIELDS, validate_field
+
+ORG = "repos/Immutive/.github"
+TRACKER = f"{ORG}/issues/1"
+BEGIN, END = "<!-- immutive:audit -->", "<!-- /immutive:audit -->"
+PRODUCT = {"StructuralView": (206, "verify.yml"), "ValueCollections": (7, "ci.yml")}
+
+
+def api(path, *, pages=False, change=None):
+    args = ["gh", "api", path]
+    if pages:
+        args.extend(["--paginate", "--slurp"])
+    if change is not None:
+        if path != TRACKER or pages:
+            raise ValueError("監査の書き込み先が不正です")
+        args.extend(["-X", "PATCH", "--input", "-"])
+    data = json.loads(subprocess.check_output(args, text=True,
+                      input=json.dumps(change) if change is not None else None, timeout=90))
+    return [item for page in data for item in page] if pages else data
+
+
+def reviewed(body, sha, target):
+    body = process.prose(body)
+    if re.findall(r"^Policy (.+)$", body, re.M) != [sha]:
+        return False
+    if not re.search(rf"^Refs #{target}" + (r" POLICY" if target == 206 else "") + "$", body, re.M):
+        return False
+    for field, name in FIELDS.items():
+        lines = re.findall(rf"^{name} (.+)$", body, re.M)
+        try:
+            if len(lines) != 1 or validate_field(field, lines[0]) != lines[0]:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
+def status(repo, sha, edition, pins, pulls, issues, runs):
+    target = PRODUCT[repo][0]
+    if len(pulls) != 1:
+        return ("更新 PR の重複を確認" if pulls else "更新 PR が必要"), False
+    pr = pulls[0]
+    n = int(pr["number"])
+    link = f"[PR #{n}](https://github.com/Immutive/{repo}/pull/{n})"
+    if not pr.get("merged_at") and pr["state"] == "closed":
+        return f"{link} 未統合・判断を確認", False
+    if not reviewed(pr["body"], sha, target):
+        return f"{link} 版・影響評価・検証記録を確認", False
+    if not re.search(r"^Remaining なし$", process.prose(pr["body"]), re.M):
+        return f"{link} 残件あり", False
+    if not pr.get("merged_at"):
+        return f"{link} 統合待ち", False
+    if pins != [(sha, edition)] * len(FILES):
+        return f"{link} 採用版が不一致", False
+    result = next((i for i in issues if i["number"] == target and "pull_request" not in i), None)
+    if not result or not re.search(rf"^Result #{n} +\S", process.prose(result["body"]), re.M):
+        return f"{link} [#{target}](https://github.com/Immutive/{repo}/issues/{target}) に結果未記録", False
+    matches = [r for r in runs if r["head_sha"] == pr["merge_commit_sha"] and
+               r["head_branch"] == "main" and r["event"] == "push"]
+    if not matches:
+        return f"{link} 統合 CI 未確認", False
+    latest = max(matches, key=lambda r: r["id"])
+    ci = f"[統合 CI](https://github.com/Immutive/{repo}/actions/runs/{int(latest['id'])})"
+    if latest["status"] != "completed" or latest["conclusion"] != "success":
+        return f"{link} {ci} を確認", False
+    return f"反映済み ・ {link} ・ {ci}", True
+
+
+def inspect(repo, sha, edition, today):
+    root = f"repos/Immutive/{repo}/"
+    issues = api(root + "issues?state=open&per_page=100", pages=True)
+    milestones = api(root + "milestones?state=all&per_page=100", pages=True)
+    warnings = process.audit(repo, issues, milestones, today)
+    head = api(root + "commits/main")["sha"]
+    pins, files = [], []
+    for path in FILES:
+        content = api(root + f"contents/{path}?ref={head}")["content"]
+        files.append(base64.b64decode(content).decode())
+        try:
+            pins.append(pin(files[-1]))
+        except ValueError:
+            pins.append(None)
+    if pins == [(sha, edition)] * len(FILES):
+        try:
+            check_adoption(repo, *files)
+        except ValueError:
+            pins = [None]
+    expected = branch(sha)
+    pulls = api(root + f"pulls?state=all&base=main&head=Immutive:{quote(expected, safe='')}&per_page=100",
+                pages=True)
+    pulls = [p for p in pulls if p["head"]["ref"] == expected and
+             p["head"]["label"] == f"Immutive:{expected}" and p["base"]["ref"] == "main"]
+    runs = []
+    if len(pulls) == 1 and pulls[0].get("merged_at"):
+        workflow, commit = PRODUCT[repo][1], pulls[0]["merge_commit_sha"]
+        runs = api(root + f"actions/workflows/{workflow}/runs?event=push&head_sha={commit}")["workflow_runs"]
+    verdict, ok = status(repo, sha, edition, pins, pulls, issues, runs)
+    if not ok and any(item is None for item in pins):
+        verdict += "・固定リンクまたは運用欄の不備"
+    count = sum("pull_request" not in item for item in issues)
+    summary = f"Issue {count} ・ PR {len(issues) - count} ・ マイルストーン {len(milestones)}"
+    return verdict, ok, summary, warnings
+
+
+def report(sha, edition, now, changed):
+    lines = [f"### [共通開発方針 {edition}](https://github.com/Immutive/.github/blob/{sha}/{POLICY})",
+             "", "| 対象 | 方針の反映 | 管理項目の監査 |", "|---|---|---|"]
+    notes = []
+    errors = False
+    for repo in REPOS:
+        url = f"https://github.com/Immutive/{repo}"
+        try:
+            verdict, ok, summary, warnings = inspect(repo, sha, edition, now.date())
+        except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as exc:
+            print(f"::error::{repo} 取得または解析に失敗 ({type(exc).__name__})")
+            lines.append(f"| {repo} | 未確認 | 取得失敗・再実行が必要 |")
+            errors = True
+            continue
+        if not ok and (now - changed).days >= 7:
+            verdict += "・改訂後7日以上"
+        if not ok or warnings:
+            print(f"::warning::{repo} 方針または管理項目の確認が必要です")
+        lines.append(f"| [{repo}]({url}) | {verdict} | {summary} ・ 指摘 {len(warnings)} |")
+        for warning in warnings[:20]:
+            message = re.sub(r"#([0-9]+)", rf"[#\1]({url}/issues/\1)", warning)
+            notes.append(f"- {repo}　{message}")
+        if len(warnings) > 20:
+            notes.append(f"- {repo}　ほか {len(warnings)-20} 件。ローカルで再監査してください。")
+            print("\n".join(warnings[20:]))
+    run = os.getenv("GITHUB_RUN_ID", "")
+    log = f" ・ [実行記録](https://github.com/Immutive/.github/actions/runs/{run})" if run.isdigit() else ""
+    lines.extend(["", *notes, "", f"監査日時　{now:%Y-%m-%d %H:%M} UTC{log}"])
+    return "\n".join(lines), errors
+
+
+def publish(message):
+    issue = api(TRACKER)
+    body = issue["body"]
+    if ("pull_request" in issue or body.count(BEGIN) != 1 or body.count(END) != 1
+            or body.index(BEGIN) > body.index(END)):
+        raise ValueError("追跡 Issue の監査欄を一意に識別できません")
+    updated = body.partition(BEGIN)[0] + BEGIN + "\n" + message + "\n" + END + body.partition(END)[2]
+    if updated == body and issue["state"] == "open":
+        return
+    if api(TRACKER)["body"] != body:
+        raise RuntimeError("Issue が変更されました。更新を中止します")
+    saved = api(TRACKER, change={"body": updated, "state": "open"})
+    if saved["body"] != updated or saved["state"] != "open":
+        raise RuntimeError("監査結果の記録に失敗しました")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--publish", action="store_true")
+    args = parser.parse_args()
+    sha, edition = revision()
+    if args.check:
+        print(edition, sha)
+        return
+    changed = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", sha]))
+    message, errors = report(sha, edition, datetime.now(timezone.utc), datetime.fromtimestamp(changed, timezone.utc))
+    print(message)
+    if args.publish:
+        publish(message)
+    if errors:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
