@@ -123,23 +123,24 @@ def inspect(repo, sha, edition, today):
         if re.fullmatch(r"automation/policy-[0-9a-f]{12}", ref) and ref != expected:
             warnings.append(f"PR #{int(pr['number'])} は以前の方針の更新候補です")
     summary = f"未完了 Issue {count} ・ 未統合 PR {len(opened)} ・ マイルストーン全 {len(milestones)}"
-    return verdict, ok, summary, warnings
+    return verdict, ok, summary, warnings, process.progress(repo, rows, milestones)
 
 
 def report(sha, edition, now, changed):
     lines = [f"### [共通開発方針 {edition}](https://github.com/Immutive/.github/blob/{sha}/{POLICY})",
              "", "| 対象 | 方針の反映 | 管理項目の監査 |", "|---|---|---|"]
-    notes = []
+    notes, groups = [], []
     errors = False
     for repo in REPOS:
         url = f"https://github.com/Immutive/{repo}"
         try:
-            verdict, ok, summary, warnings = inspect(repo, sha, edition, now.date())
+            verdict, ok, summary, warnings, progress = inspect(repo, sha, edition, now.date())
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as exc:
             print(f"::error::{repo} 取得または解析に失敗 ({type(exc).__name__})")
             lines.append(f"| {repo} | 未確認 | 取得失敗・再実行が必要 |")
             errors = True
             continue
+        groups.extend(progress)
         if not ok and (now - changed).days >= 7:
             verdict += "・改訂後7日以上"
         if not ok or warnings:
@@ -155,6 +156,12 @@ def report(sha, edition, now, changed):
     log = f" ・ [実行記録](https://github.com/Immutive/.github/actions/runs/{run})" if run.isdigit() else ""
     if notes:
         lines.extend(["", *notes])
+    if groups:
+        lines.extend(["", "#### マイルストーン別の未完了 Issue", ""])
+        lines.extend("- " + g for g in groups[:24])
+        if len(groups) > 24:
+            lines.append(f"- 残り {len(groups)-24} グループは実行ログを参照してください。")
+            print("\n".join(groups[24:]))
     lines.extend(["", f"監査日時　{now:%Y-%m-%d %H:%M} UTC{log}"])
     return "\n".join(lines), errors
 
