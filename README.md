@@ -4,6 +4,7 @@
 
 | やりたいこと | 参照先 |
 |---|---|
+| 作業を再開して要求から検証結果をたどる | [開発スキル](.agents/skills/immutive-development/SKILL.md) ・ [製品での使い方と更新](docs/development.md) ・ [改善の追跡](https://github.com/Immutive/.github/issues/5) |
 | StructuralView・Invariants の開発を始める | [開発手順](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md) ・ [ロードマップ](https://github.com/Immutive/StructuralView/issues/16) |
 | ValueCollections の開発を始める | [開発手順](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md) ・ [進捗](https://github.com/Immutive/ValueCollections/issues/7) |
 | 方針を改訂し、製品への影響を確認する | [改訂・監査の手順](docs/operations.md) ・ [更新 PR の生成](tools/submit.py) |

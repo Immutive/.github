@@ -9,26 +9,53 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 
 import process
-from propose import FILES, POLICY, REPOS, branch, pin, revision, check_adoption
+from propose import BLOB, FILES, POLICY, REPOS, ROOT, SHA, branch, git, pin, revision, check_adoption
 from submit import FIELDS, validate_field
 
 ORG = "repos/Immutive/.github"
 TRACKER = f"{ORG}/issues/1"
 BEGIN, END = "<!-- immutive:audit -->", "<!-- /immutive:audit -->"
 PRODUCT = {"StructuralView": (206, "verify.yml"), "ValueCollections": (7, "ci.yml")}
+SKILL = ".agents/skills/immutive-development/SKILL.md"
+READ_ERRORS = (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError)
 
 
 def api(path, *, pages=False, change=None):
     args = ["gh", "api", path]
     if pages:
-        args.extend(["--paginate", "--slurp"])
+        # gh 2.46 でもページ境界を保持する。空配列と取得漏れを区別する。
+        args.extend(["--paginate", "--jq", "@json"])
     if change is not None:
         if path != TRACKER or pages:
             raise ValueError("監査の書き込み先が不正です")
         args.extend(["-X", "PATCH", "--input", "-"])
-    data = json.loads(subprocess.check_output(args, text=True,
-                      input=json.dumps(change) if change is not None else None, timeout=90))
-    return [item for page in data for item in page] if pages else data
+    output = subprocess.check_output(
+        args, text=True, input=json.dumps(change) if change is not None else None, timeout=90)
+    if not pages:
+        return json.loads(output)
+    data = [json.loads(line) for line in output.strip().split("\n")]
+    if not all(isinstance(page, list) for page in data):
+        raise ValueError("一覧の取得に失敗しました")
+    return [item for page in data for item in page]
+
+
+def skill_status(root, head, agents):
+    """製品の固定リンクと手元のコピーを、手順だけの変更履歴と照合する。"""
+    label = "[共通開発手順]("
+    body = process.prose(agents)
+    if label not in body and SKILL not in body:
+        return "未採用"
+    match = re.search(r"^" + re.escape(label + BLOB) + f"({SHA})/" + re.escape(SKILL + ")"), body, re.M)
+    if body.count(label) != 1 or not match:
+        return "固定リンクの不備"
+    sha = match[1]
+    revisions = git(ROOT, "log", "--first-parent", "--format=%H", "HEAD", "--", SKILL).splitlines()
+    if sha not in revisions:
+        return "固定リンクの不備"
+    file = api(root + f"contents/{SKILL}?ref={head}")
+    if base64.b64decode(file["content"]).decode() != git(ROOT, "show", f"{sha}:{SKILL}"):
+        return "採用版と差異あり"
+    return f"{sha[:12]} " + ("一致" if sha == revisions[0] else "旧版")
 
 
 def reviewed(body, sha, target):
@@ -123,7 +150,11 @@ def inspect(repo, sha, edition, today):
         if re.fullmatch(r"automation/policy-[0-9a-f]{12}", ref) and ref != expected:
             warnings.append(f"PR #{int(pr['number'])} は以前の方針の更新候補です")
     summary = f"未完了 Issue {count} ・ 未統合 PR {len(opened)} ・ マイルストーン全 {len(milestones)}"
-    return verdict, ok, summary, warnings, process.progress(repo, rows, milestones)
+    try:
+        skill = skill_status(root, head, files[0])
+    except READ_ERRORS:
+        skill = None
+    return verdict, ok, summary, warnings, process.progress(repo, rows, milestones), skill
 
 
 def report(sha, edition, now, changed):
@@ -134,18 +165,23 @@ def report(sha, edition, now, changed):
     for repo in REPOS:
         url = f"https://github.com/Immutive/{repo}"
         try:
-            verdict, ok, summary, warnings, progress = inspect(repo, sha, edition, now.date())
-        except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as exc:
+            verdict, ok, summary, warnings, progress, skill = inspect(repo, sha, edition, now.date())
+        except READ_ERRORS as exc:
             print(f"::error::{repo} 取得または解析に失敗 ({type(exc).__name__})")
             lines.append(f"| {repo} | 未確認 | 取得失敗・再実行が必要 |")
             errors = True
             continue
         groups.extend(progress)
+        if skill is None:
+            print(f"::error::{repo} 開発手順の取得または解析に失敗")
+            errors = True
+        elif not skill.endswith(" 一致"):
+            warnings.append("共通開発手順の固定版と配置を確認してください")
         if not ok and (now - changed).days >= 7:
             verdict += "・改訂後7日以上"
         if not ok or warnings:
             print(f"::warning::{repo} 方針または管理項目の確認が必要です")
-        lines.append(f"| [{repo}]({url}) | {verdict} | {summary} ・ 指摘 {len(warnings)} |")
+        lines.append(f"| [{repo}]({url}) | {verdict} | {summary} ・ 開発手順 {skill or '未確認'} ・ 指摘 {len(warnings)} |")
         for warning in warnings[:20]:
             message = re.sub(r"#([0-9]+)", rf"[#\1]({url}/issues/\1)", warning)
             notes.append(f"- {repo}　{message}")
