@@ -102,5 +102,33 @@ class ProcessTest(unittest.TestCase):
         self.assertRegex(" ".join(audit(VC, rows, [closed], TODAY)), "#90.*終了済み")
 
 
+class ProgressTests(unittest.TestCase):
+    def test_only_open_issues_are_grouped(self):
+        from process import progress
+        lines = progress(SV, sv() + [row(123, "Refs #171", pull_request={})], [MS])
+        self.assertIn("milestone/", lines[0])
+        self.assertIn("初見評価待ち", "".join(lines))
+        self.assertNotIn("123", "".join(lines))
+
+    def test_no_milestone_implied_for_maintenance(self):
+        from process import progress
+        groups = progress(VC, vc(), [])
+        self.assertEqual(len(groups), 1)
+        self.assertIn("未設定", groups[0])
+        self.assertIn("/issues/18", groups[0])
+        self.assertIn("保留", groups[0])
+        self.assertNotIn("milestone/", groups[0])
+
+    def test_empty_open_milestone_and_private_content(self):
+        from process import progress
+        rows = [row(42, "Next decision @private", MS), row(44, "Next hold example", MS)]
+        groups = progress(SV, rows, [MS, dict(MS, number=12), dict(MS, number=17, state="closed")])
+        self.assertEqual(len(groups), 2)
+        self.assertIn("判断待ち", "".join(groups))
+        self.assertIn("未完了 Issue 0 件", "".join(groups))
+        self.assertNotIn("@private", "".join(groups))
+        self.assertNotIn("milestone/17", "".join(groups))
+
+
 if __name__ == "__main__":
     unittest.main()

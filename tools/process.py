@@ -6,7 +6,14 @@ from datetime import date
 
 TRACKERS = {"StructuralView": (16, "sv:roadmap"), "ValueCollections": (7, "immutive:active")}
 NUMBER = r"([1-9][0-9]{0,17})"
-NEXT = {"work", "decision", "device", "reader", "hold"}
+NEXT = {"work": "作業", "decision": "判断待ち", "device": "実機待ち",
+        "reader": "初見評価待ち", "hold": "保留"}
+
+
+def next_step(body):
+    steps = re.findall(r"^Next\b(.*)$", body, re.M)
+    parts = steps[0].split(maxsplit=1) if len(steps) == 1 else []
+    return parts[0] if len(parts) == 2 and parts[0] in NEXT else None
 
 
 def prose(raw, keep=()):
@@ -112,10 +119,35 @@ def audit(repo, rows, milestones, today: date) -> list[str]:
                 continue
         if repo == "StructuralView" and ms is None:
             warnings.append(f"#{n} マイルストーンが未設定です")
-        steps = re.findall(r"^Next\b(.*)$", issues[n], re.M)
-        step = steps[0].split(maxsplit=1) if len(steps) == 1 else []
-        if len(step) != 2 or step[0] not in NEXT:
+        step = next_step(issues[n])
+        if not step:
             warnings.append(f"#{n} Next に状態と次の作業を1件指定してください")
-        elif step[0] == "hold" and len(re.findall(r"^Revisit +\S", issues[n], re.M)) != 1:
+        elif step == "hold" and len(re.findall(r"^Revisit +\S", issues[n], re.M)) != 1:
             warnings.append(f"#{n} 保留の再検討条件 Revisit が必要です")
     return warnings
+
+
+def progress(repo, rows, milestones):
+    """既存の割当と次の作業から集計する。担当者や対象版は推定しない。"""
+    base = f"https://github.com/Immutive/{repo}"
+    groups = {int(m["number"]): {} for m in milestones if m["state"] == "open"}
+    for row in sorted(rows, key=lambda r: r["number"]):
+        if "pull_request" in row or row["state"] != "open":
+            continue
+        n = int(row["number"])
+        milestone = (row.get("milestone") or {}).get("number")
+        group = groups.setdefault(milestone if type(milestone) is int else 0, {})
+        kind = NEXT.get(next_step(prose(row["body"])), "要確認")
+        if n == TRACKERS[repo][0]:
+            kind = "進捗一覧"
+        group.setdefault(kind, []).append(n)
+    result = []
+    for number, states in sorted(groups.items()):
+        link = (f"[マイルストーン {number}]({base}/milestone/{number})" if number else "マイルストーン未設定")
+        parts = []
+        for name, ids in states.items():
+            links = " ".join(f"[#{i}]({base}/issues/{i})" for i in ids[:8])
+            more = f" ほか{len(ids)-8}件" if len(ids) > 8 else ""
+            parts.append(f"{name} {links}{more}")
+        result.append(f"{repo} ・ {link}　" + (" ／ ".join(parts) or "未完了 Issue 0 件"))
+    return result
