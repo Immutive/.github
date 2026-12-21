@@ -85,7 +85,8 @@ def protect_floors(client, removals):
     if not targets:
         return
     validation = GROUPS["structuralview"][1]
-    for row in client.listing(validation, missing_ok=True):
+    # 404 は非公開パッケージに対する権限不足の可能性もある。
+    for row in client.listing(validation):
         version = row["name"]
         if not RC.fullmatch(version):
             continue
@@ -135,10 +136,10 @@ def publish(client, feed, product, version, commit, fingerprint):
 def prune(client, product, version, approved):
     # ジョブ再実行時も元の全件一覧を使う。新しい候補を増やさない。
     remaining = resume(product, approved, inventory(client, product), version)
-    protect_floors(client, remaining)
     for package, number, name in remaining:
         current = resume(product, approved, inventory(client, product), version)
         if (package, number, name) in current:
+            protect_floors(client, [(package, number, name)])
             client.delete(package, number)
             print("Removed old RC:", package, name, number)
     final = inventory(client, product)
