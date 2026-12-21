@@ -93,13 +93,18 @@ class ProposalTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 p.propose(VC, current, V3, "第3版")
 
-    def test_cli_reads_only_the_two_blobs_at_the_captured_head(self):
+    @patch("quality.propose", return_value={})
+    @patch("quality.revision", return_value=V3)
+    def test_cli_reads_pinned_files_only_from_captured_head(self, shared, proposed):
         stdout, base, root = io.StringIO(), "b" * 64, Path("product")
+        listing = "".join(f"100644 blob {base}\t{k}\n" for k in p.FILES)
         with patch.object(p, "revision", return_value=(V2, "第2版")), redirect_stdout(stdout):
-            with patch.object(p, "git", side_effect=[base, *initial(SV).values()]) as git:
+            with patch.object(p, "git", side_effect=[base, listing, *initial(SV).values()]) as git:
                 p.main([str(root), SV])
-        self.assertEqual(git.call_args_list, [call(root, "rev-parse", "--verify", "HEAD")] + [
+        self.assertEqual(git.call_args_list, [call(root, "rev-parse", "--verify", "HEAD"),
+            call(root, "ls-tree", "-r", base, "--", *p.FILES, *p.quality.PATHS)] + [
             call(root, "show", "--no-textconv", f"{base}:{path}") for path in p.FILES])
         self.assertEqual(json.loads(stdout.getvalue()), {
-            "sha": V2, "edition": "第2版", "base": base, "branch": p.branch(V2),
+            "sha": V2, "quality": V3, "edition": "第2版", "base": base, "branch": p.branch(V2),
             "files": p.propose(SV, initial(SV), V2, "第2版")})
+        proposed.assert_called_once_with(p.ROOT, {}, V3)
