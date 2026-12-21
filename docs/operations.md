@@ -41,6 +41,8 @@
 
 ## 再監査と復旧
 
+公開時の監査欄には[開発サイクル](cycle.md)も表示します。集計に失敗した製品や時刻は未確認です。ここでの時間集計は警告に限り、従来の方針・検証証拠の監査は取得失敗を含めて従来どおり判定します。
+
 [Policy](../.github/workflows/policy.yml) は main への push、毎週月曜 10時17分（日本時間、起動予定）、手動実行で監査します。メンバーは #1 に `/audit` で始まるコメントを投稿して再実行できます。監査は #1 の専用欄だけを差し替えます。改訂から7日以上の未反映には経過を表示します。取得エラーは該当製品を未確認として扱い、ジョブも失敗させます。最後の監査日時と実行履歴を併せて確認してください。
 
 製品を横断する書き込みは外部連携に分離しています。[GitHub の説明](https://docs.github.com/en/actions/concepts/security/github_token) は “The token's permissions are limited to the repository that contains your workflow.” です。組織側の Actions は公開情報を読み、当リポジトリの Issue だけに書き込みます。PR のテストには書き込み権限を付与しません。
