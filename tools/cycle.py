@@ -37,6 +37,8 @@ def category(pr, clock):
         return "policy"
     if "品質" in title or "増分ビルド" in title:
         return "quality"
+    if "共通開発手順" in title:
+        return "guide"
     if "正式" in title or "NuGet.org" in title:
         return "release"
     return "other"
@@ -102,6 +104,29 @@ def detail(get, root, run):
                 job_seconds=sum(durations), last_job=int(last["id"]))
 
 
+def prior_runs(pr, indexed, pulls, repo):
+    """最終版の合否には使わない。番号がない旧実行は候補に留める。"""
+    linked, possible = {}, {}
+    for (sha, branch), group in indexed.items():
+        if sha == pr["head"]["sha"]:
+            continue
+        for run in group:
+            at = run["created_at"]
+            if not pr["created_at"] <= at <= pr["merged_at"]:
+                continue
+            numbers = [link["number"] for link in run["pull_requests"]]
+            if numbers == [pr["number"]]:
+                linked[int(run["id"])] = run["conclusion"]
+            elif not numbers and branch and branch == pr["head"]["ref"] and branch != "main":
+                # 再利用したブランチや重複する候補は数えない。fork は index でも除外。
+                owners = [p for p in pulls if p["head"]["ref"] == branch
+                          and (p["head"].get("repo") or {}).get("full_name") == "Immutive/" + repo
+                          and p["created_at"] <= at <= p["closed_at"]]
+                if len(owners) == 1 and owners[0]["number"] == pr["number"]:
+                    possible[int(run["id"])] = run["conclusion"]
+    return linked, possible
+
+
 def collect(get, repo, workflow):
     root = f"repos/Immutive/{repo}/"
     pulls = get(root + "pulls?state=closed&base=main&sort=created&direction=desc&per_page=100")
@@ -121,14 +146,7 @@ def collect(get, repo, workflow):
             run = match(indexed, p, event)
             ci = row[event] = interval(run)
             if event == "pull_request":
-                # 修正前の実行は PR 番号が一意なものに限る。最終版の成功率とは別集計。
-                previous = [r for items in indexed.values() for r in items
-                            if r["head_sha"] != p["head"]["sha"]
-                            and p["created_at"] <= r["created_at"] <= p["merged_at"]
-                            and [v["number"] for v in r["pull_requests"]] == [p["number"]]]
-                row["prior"] = {k: sum(r["conclusion"] == k for r in previous)
-                                for k in ("failure", "cancelled")}
-                row["prior"]["matched"] = len(previous)
+                row["prior"], row["possible"] = prior_runs(p, indexed, pulls, repo)
             if ci.get("seconds") is None:
                 continue
             if event == "push":
@@ -203,14 +221,13 @@ def summary(repo, rows):
         detail_lines.append(f"{label} {len(data)}件の中央値　待ち{display(numbers(data,'wait'))}・"
                             f"経過{display(numbers(data,'span'))}・延べ{display(numbers(data,'job_seconds'))} "
                             f"[直近の最終ジョブ]({url})")
-    prior = Counter()
-    for row in sample:
-        prior.update(row["prior"])
     comparable = [k for k in sorted({r["kind"] for r in sample} - {"other"})
                   if all(sum(r["kind"] == k for r in group) >= 5 for group in (sample, rows[20:]))]
     detail_lines.append("同種比較 " + ("・".join(comparable) or "標本不足"))
-    if prior["matched"]:
-        detail_lines.append(f"以前の版に紐付く{prior['matched']}実行中、失敗{prior['failure']}・取消{prior['cancelled']}")
+    for key, label in (("prior", "番号で確認した旧実行"), ("possible", "ブランチ・期間だけが一致した旧実行候補")):
+        totals = Counter(v for row in sample for v in row[key].values())
+        if totals:
+            detail_lines.append(f"{label}{sum(totals.values())}件中、失敗{totals['failure']}・取消{totals['cancelled']}")
     return lines[0], [f"- {repo}　" + " ／ ".join(detail_lines)] + [
         f"- {repo}　再点検候補　{warning}" for warning in warnings(rows)]
 
