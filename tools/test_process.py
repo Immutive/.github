@@ -29,10 +29,24 @@ def vc():
 
 class ProcessTest(unittest.TestCase):
     def test_sv_only_direct_children_listed(self):
-        rows = sv() + [row(260, "Refs #248 UI\nCloses #171 HOST", pull_request={})]
+        rows = sv() + [row(260, "Refs #171 HOST\nCloses #248 UI", pull_request={})]
         self.assertEqual(audit(SV, rows, [MS], TODAY), [])
         rows.append(row(250, "Parent #16\nNext device 実測", MS))
         self.assertRegex(" ".join(audit(SV, rows, [MS], TODAY)), "#250.*一覧")
+
+    def test_decision_closure(self):
+        for repo, rows, target in [(SV, sv(), 171), (VC, vc(), 13)]:
+            with self.subTest(repo=repo):
+                rows[1]["body"] = rows[1]["body"].replace("Next work", "Next decision")
+                ref = f"Closes #{target} HOST"
+                pr = row(310, f"Refs #{target} HOST\n<!-- {ref} -->\n```\n{ref}\n```", pull_request={})
+                self.assertEqual(audit(repo, rows + [pr], [MS], TODAY), [])
+                pr["body"] += f"\n{ref}\n{ref}"
+                warnings = audit(repo, rows + [pr], [MS], TODAY)
+                self.assertEqual(len(warnings), 1)
+                self.assertIn(f"判断待ちの #{target}", warnings[0])
+                rows[1]["body"] = rows[1]["body"].replace("Next decision", "Next work")
+                self.assertEqual(audit(repo, rows + [pr], [MS], TODAY), [])
 
     def test_sv_parent_loop_or_broken_link(self):
         for parent, expected in [(248, "循環"), (404, "Parent"), (16, "一覧")]:

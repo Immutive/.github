@@ -107,7 +107,13 @@ def audit(repo, rows, milestones, today: date) -> list[str]:
         elif ms is not None and ms not in active:
             warnings.append(f"#{n} マイルストーン {ms} は終了済みか未取得です")
         if "pull_request" in row:
-            links = re.findall(rf"^(?:Refs|Closes) #{NUMBER}(?= |$)", prose(row["body"]), re.M)
+            body = prose(row["body"])
+            links = re.findall(rf"^(?:Refs|Closes) #{NUMBER}(?= |$)", body, re.M)
+            closing = set(map(int, re.findall(rf"^Closes #{NUMBER}(?= |$)", body, re.M)))
+            for target in sorted(closing & issues.keys()):
+                if next_step(issues[target]) == "decision":
+                    warnings.append(f"PR #{n} は判断待ちの #{target} を終了対象にしています。"
+                                    "決定を記録して Next を更新するか、独立作業には Refs を使ってください")
             if not links:
                 warnings.append(f"PR #{n} に追跡先 Refs #番号 または Closes #番号 が必要です")
             for target in sorted(set(map(int, links)) - issues.keys()):
