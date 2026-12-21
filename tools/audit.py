@@ -21,7 +21,7 @@ SKILL = ".agents/skills/immutive-development/SKILL.md"
 READ_ERRORS = (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError)
 
 
-def api(path, *, pages=False, change=None):
+def api(path, *, pages=False, change=None, timeout=90):
     args = ["gh", "api", path]
     if pages:
         # gh 2.46 でもページ境界を保持する。空配列と取得漏れを区別する。
@@ -31,7 +31,7 @@ def api(path, *, pages=False, change=None):
             raise ValueError("監査の書き込み先が不正です")
         args.extend(["-X", "PATCH", "--input", "-"])
     output = subprocess.check_output(
-        args, text=True, input=json.dumps(change) if change is not None else None, timeout=90)
+        args, text=True, input=json.dumps(change) if change is not None else None, timeout=timeout)
     if not pages:
         return json.loads(output)
     data = [json.loads(line) for line in output.strip().split("\n")]
@@ -263,6 +263,8 @@ def main():
     message, errors = report(sha, edition, datetime.now(timezone.utc), datetime.fromtimestamp(changed, timezone.utc))
     print(message)
     if args.publish:
+        import cycle
+        message += "\n\n" + cycle.weekly(api, PRODUCT)
         publish(message)
     if errors:
         raise SystemExit(1)
