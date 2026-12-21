@@ -148,3 +148,19 @@ class Delivery(unittest.TestCase):
             push.assert_not_called()
         d.protect_floors(client, [(d.INV, 2, "1.0.0-rc.2")])
         self.assertEqual([], client.deleted)
+
+    def test_unreadable_validation_is_not_evidence_of_no_dependents(self):
+        from urllib.error import HTTPError
+        rows = listing("invariants", 11)
+        client = self.client
+
+        def versions(package, *, missing_ok=False):
+            if package == d.INV:
+                return rows[package]
+            if missing_ok:
+                return []
+            raise HTTPError("registry", 404, "missing", {}, None)
+
+        with patch.object(client, "listing", side_effect=versions), self.assertRaises(HTTPError):
+            d.prune(client, "invariants", VERSION, rows)
+        self.assertFalse(client.deleted)
