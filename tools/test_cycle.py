@@ -38,7 +38,7 @@ class Cycle(unittest.TestCase):
             return dict(total_count=2, jobs=[job, dict(job, id=8)])
         row, = cycle.collect(fetch, REPO, "verify.yml")
         self.assertEqual((60, 60, 120), (row["clock"]["pre"], row["merge"], row["end"]))
-        self.assertEqual(row["prior"]["failure"], 1)
+        self.assertEqual(row["prior"], {9: "failure"})
         ci = row["pull_request"]
         self.assertEqual((ci["span"], ci["job_seconds"], ci["wait"]), (60, 120, 0))
         self.assertTrue(row["push"]["detail_missing"])
@@ -57,6 +57,20 @@ class Cycle(unittest.TestCase):
             ci = cycle.interval(find(RUN, dict(RUN, id=20, **patch)))
             self.assertEqual(ci["id"], 20)
             self.assertNotIn("seconds", ci)
+
+    def test_old_sha_without_number_is_only_a_candidate(self):
+        pr = dict(PR, head=dict(PR["head"], repo=dict(full_name="Immutive/" + REPO)), closed_at=MID)
+        old = dict(RUN, id=8, head_sha="a", pull_requests=[], conclusion="cancelled")
+
+        def check(run, pulls):
+            idx = cycle.index([run], REPO, "verify.yml", "pull_request")
+            return cycle.prior_runs(pr, idx, pulls, REPO)
+
+        self.assertEqual(check(old, [pr]), ({}, {8: "cancelled"}))
+        self.assertEqual(check(old, [pr, dict(pr, number=15)]), ({}, {}))
+        for changes in (dict(pull_requests=[dict(number=1)]), dict(head_branch="other"),
+                        dict(created_at=END), dict(head_sha="b"), dict(head_repository=None)):
+            self.assertEqual(check(dict(old, **changes), [pr]), ({}, {}))
 
     def test_missing_records_and_windows(self):
         self.assertEqual(cycle.display([]), "未測定")
