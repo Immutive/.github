@@ -4,6 +4,7 @@
 
 | やりたいこと | 参照先 |
 |---|---|
+| 配布対象と採番を決め、公開前に試す | [製品別の公開方針](docs/releases.md) ・ [履歴・容量評価](docs/release-evaluation.md) ・ [適用状況 #17](https://github.com/Immutive/.github/issues/17) |
 | 開発サイクルと検査の待ち時間を見直す | [改善の進め方](docs/cycle.md) ・ [40件の基準](docs/cycle/history.md) ・ [評価と採否 #14](https://github.com/Immutive/.github/issues/14) |
 | 仕様の根拠を点検し、見逃しと負担を測る | [判別例とレビューの手順](docs/development.md#仕様の妥当性を確かめる) ・ [履歴比較](docs/review/README.md) ・ [追跡 #12](https://github.com/Immutive/.github/issues/12) |
 | 作業を再開して要求から検証結果をたどる | [開発スキル](.agents/skills/immutive-development/SKILL.md) ・ [製品での使い方と更新](docs/development.md) ・ [改善の追跡](https://github.com/Immutive/.github/issues/5) |
