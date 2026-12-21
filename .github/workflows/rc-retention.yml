@@ -1,0 +1,82 @@
+name: Publish and retain verified private RCs
+on:
+  workflow_call:
+    inputs:
+      product: {required: true, type: string}
+      version: {required: true, type: string}
+      confirm: {required: true, type: string}
+      digest: {required: true, type: string}
+
+permissions: {}
+env:
+  PRODUCT: ${{ inputs.product }}
+  VERSION: ${{ inputs.version }}
+  CONFIRM: ${{ inputs.confirm }}
+
+jobs:
+  register:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.confirm == 'PRIVATE-RC-10' &&
+      (github.repository == 'Immutive/StructuralView' || github.repository == 'Immutive/ValueCollections')
+    environment: github-packages-rc
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    outputs:
+      snapshot: ${{ steps.publish.outputs.snapshot }}
+    steps:
+      - name: Verify the current main commit and the pinned policy source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOLS_REF: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$TOOLS_REF" =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_REPOSITORY" == Immutive/StructuralView ]]; then workflow=verify.yml; else workflow=ci.yml; fi
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+            -f event=push -f branch=main -f head_sha="$GITHUB_SHA" --jq '.workflow_runs[0]' |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" --arg workflow "$workflow" '
+              .head_sha == $sha and .head_repository.full_name == $repo and .conclusion == "success" and
+              .path == (".github/workflows/" + $workflow) and .event == "push" and .head_branch == "main"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Immutive/.github
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-rc-${{ github.run_id }}
+          path: ${{ runner.temp }}/verified
+      - id: publish
+        name: Verify checksums, upload missing files to GitHub Packages and compare the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ inputs.digest }}
+        run: python3 -ES tools/rc_delivery.py publish "$RUNNER_TEMP/verified"
+
+  retain:
+    needs: register
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Immutive/.github
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - name: Recheck the approved snapshot and keep the latest ten complete generations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ needs.register.outputs.snapshot }}
+        run: python3 -ES tools/rc_delivery.py prune .
