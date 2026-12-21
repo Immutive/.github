@@ -7,6 +7,7 @@
 | 作業を再開して要求から検証結果をたどる | [開発スキル](.agents/skills/immutive-development/SKILL.md) ・ [製品での使い方と更新](docs/development.md) ・ [改善の追跡](https://github.com/Immutive/.github/issues/5) |
 | StructuralView・Invariants の開発を始める | [開発手順](https://github.com/Immutive/StructuralView/blob/main/AGENTS.md) ・ [ロードマップ](https://github.com/Immutive/StructuralView/issues/16) |
 | ValueCollections の開発を始める | [開発手順](https://github.com/Immutive/ValueCollections/blob/main/AGENTS.md) ・ [進捗](https://github.com/Immutive/ValueCollections/issues/7) |
+| 品質報告書の検査と共通実装を更新する | [品質保証・実装の正本](docs/quality.md) ・ [適用計画と試行結果](https://github.com/Immutive/.github/issues/8) |
 | 方針を改訂し、製品への影響を確認する | [改訂・監査の手順](docs/operations.md) ・ [更新 PR の生成](tools/submit.py) |
 | 未反映や管理漏れを調べる | [共通の追跡 Issue](https://github.com/Immutive/.github/issues/1) ・ [監査の実行履歴](https://github.com/Immutive/.github/actions/workflows/policy.yml) |
 

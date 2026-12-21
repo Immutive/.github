@@ -61,14 +61,14 @@ class AdoptionTests(unittest.TestCase):
                 return {"issues": mixed, "pulls": [pr], "milestones": [],
                         "commits": {"sha": BASE}, "contents": file}[path.split("/")[3].split("?")[0]]
             api.side_effect = get
-            _, ok, summary, warnings, _, _ = audit.inspect("StructuralView", SHA, "第2版", datetime.now().date())
+            _, ok, summary, warnings, _, _, _ = audit.inspect("StructuralView", SHA, "第2版", datetime.now().date())
             self.assertFalse(ok)
             self.assertIn("PR 1", summary)
             self.assertEqual(sum("PR #91" in w for w in warnings), 1)
 
     @patch("audit.inspect")
     def test_partial_failure_and_delay(self, inspect):
-        inspect.side_effect = [ValueError("private"), ("更新 PR が必要", False, "3", ["#13 Next"], ["保留 #18"], "未採用")]
+        inspect.side_effect = [ValueError("private"), ("更新 PR が必要", False, "3", ["#13 Next"], ["保留 #18"], "未採用", "旧版")]
         now = datetime.now(timezone.utc)
         with patch("builtins.print"):
             text, error = audit.report(SHA, "第2版", now, now-timedelta(days=7))

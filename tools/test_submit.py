@@ -8,9 +8,9 @@ import submit
 
 
 SV, VC = "StructuralView", "ValueCollections"
-PLAN = dict(sha="a" * 40, base="b" * 40, branch="automation/policy-" + "a" * 12, edition="第2版",
+PLAN = dict(quality="1" * 40, sha="a" * 40, base="b" * 40, branch="automation/policy-" + "a" * 12, edition="第2版",
             files={"AGENTS.md": "規約", ".github/pull_request_template.md": "共通の確認項目"})
-REVIEW = dict(sha=PLAN["sha"], base=PLAN["base"], design="既存の版別方針を維持します。",
+REVIEW = dict(quality=PLAN["quality"], sha=PLAN["sha"], base=PLAN["base"], design="既存の版別方針を維持します。",
               implementation="テンプレートの参照先を更新します。",
               tests="固定リンクと採用版の整合性を確認します。",
               evidence="二つの文書で同じコミットを確認しました。", remaining="なし")
@@ -50,7 +50,7 @@ class SubmitTest(unittest.TestCase):
             submit.prepare(SV, dict(plan, sha="a" * 64), dict(review, sha="a" * 64))
 
     def test_reject_unreviewed_or_malformed_plan(self):
-        for key in ("sha", "base"):
+        for key in ("sha", "base", "quality"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 submit.prepare(SV, PLAN, dict(REVIEW, **{key: "f" * 40}))
         for change in [dict(branch="main"), dict(files={}), dict(files={"AGENTS.md": ""}),

@@ -7,10 +7,11 @@ import subprocess
 import sys
 
 import propose
+import quality
 
 
 REFS = {"StructuralView": "Refs #206 POLICY", "ValueCollections": "Refs #7"}
-PATHS = {"AGENTS.md", ".github/pull_request_template.md"}
+PATHS = set(propose.FILES) | set(quality.PATHS)
 FIELDS = {"design": "AI-Design", "implementation": "AI-Implementation", "tests": "AI-Tests",
           "evidence": "Evidence", "remaining": "Remaining"}
 PLACEHOLDER = re.compile(
@@ -30,23 +31,34 @@ def validate_field(key, value):
 def prepare(repo, plan, review):
     if repo not in REFS:
         raise ValueError("対象外のリポジトリです")
-    for key, pattern in (("sha", "[a-f0-9]{40}"), ("base", "[a-f0-9]{40}(?:[a-f0-9]{24})?")):
+    for key, pattern in (("sha", propose.SHA), ("quality", propose.SHA), ("base", "[a-f0-9]{40}(?:[a-f0-9]{24})?")):
         if not re.fullmatch(pattern, plan[key]) or review.get(key) != plan[key]:
             raise ValueError(f"評価対象の {key} を確認し、最新の差分で再評価してください")
-    if (not re.fullmatch("第[1-9][0-9]*版", plan["edition"])
-            or plan["branch"] != "automation/policy-" + plan["sha"][:12]):
-        raise ValueError("採用版またはブランチ名が不正です")
+    if not re.fullmatch(propose.EDITION, plan["edition"]):
+        raise ValueError("採用版が不正です")
     files = plan["files"]
     if (not isinstance(files, dict) or not files or files.keys() - PATHS
             or any(not isinstance(body, str) or not body.strip() for body in files.values())):
         raise ValueError("変更対象が空または許可範囲外です")
 
+    pins = set(files).intersection(propose.FILES)
+    shared = set(files).intersection(quality.PATHS)
+    if pins and pins != set(propose.FILES):
+        raise ValueError("方針の2ファイルを同時に更新してください")
+    branch = propose.branch(plan["sha"]) if pins else "automation/quality-" + plan["quality"][:12]
+    if plan["branch"] != branch:
+        raise ValueError("更新種別とブランチが一致しません")
+    if shared:
+        target = quality.snapshot(propose.ROOT, plan["quality"])
+        if quality.PATHS[-1] not in shared or any(files[k] != target[k] for k in shared):
+            raise ValueError("品質報告の更新内容と正本が一致しません")
     values = {k: validate_field(k, review.get(k)) for k in FIELDS}
     lines = [REFS[repo], f"Policy {plan['sha']}"]
     lines.extend(f"{label} {values[k]}" for k, label in FIELDS.items())
-    lines.extend(["", "共通開発方針の参照を更新します。反映状況は "
+    lines.extend([f"Quality {plan['quality']}", "", "共通開発方針・品質報告の反映状況は "
                   "[Immutive/.github#1](https://github.com/Immutive/.github/issues/1) で追跡します。"])
-    return dict(plan, title=f"共通開発方針 {plan['edition']}を反映する",
+    title = f"共通開発方針 {plan['edition']}を反映する" if pins else "品質報告の共通実装を更新する"
+    return dict(plan, title=title,
                 body="\n".join(lines), draft=values["remaining"] != "なし")
 
 

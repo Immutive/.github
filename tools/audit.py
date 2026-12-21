@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 
 import process
+import quality
 from propose import BLOB, FILES, POLICY, REPOS, ROOT, SHA, branch, git, pin, revision, check_adoption
 from submit import FIELDS, validate_field
 
@@ -105,6 +106,25 @@ def status(repo, sha, edition, pins, pulls, issues, runs):
     return f"反映済み ・ {link} ・ {ci}", True
 
 
+def quality_status(root, head):
+    # 製品側のコードは実行しない。ファイルの出所記録だけで一致と判断しない。
+    sha = quality.revision(ROOT)
+    listing = api(root + f"contents/eng/quality?ref={head}")
+    files = {}
+    if not isinstance(listing, list):
+        raise ValueError("品質報告の一覧を取得できません")
+    for item in listing:
+        path = item["path"]
+        if path in quality.PATHS:
+            if item["type"] != "file" or path in files:
+                return "ファイル構成の不備"
+            info = api(root + f"contents/{path}?ref={head}")
+            if "target" in info or info.get("encoding") != "base64":
+                return "ファイル形式の不備"
+            files[path] = base64.b64decode(info["content"]).decode()
+    return f"{sha[:12]} {quality.audit(ROOT, files, sha)}"
+
+
 def inspect(repo, sha, edition, today):
     root = f"repos/Immutive/{repo}/"
     # The issues endpoint may include PRs or lag behind the pulls endpoint.
@@ -154,7 +174,11 @@ def inspect(repo, sha, edition, today):
         skill = skill_status(root, head, files[0])
     except READ_ERRORS:
         skill = None
-    return verdict, ok, summary, warnings, process.progress(repo, rows, milestones), skill
+    try:
+        shared = quality_status(root, head)
+    except READ_ERRORS:
+        shared = None
+    return verdict, ok, summary, warnings, process.progress(repo, rows, milestones), skill, shared
 
 
 def report(sha, edition, now, changed):
@@ -165,7 +189,7 @@ def report(sha, edition, now, changed):
     for repo in REPOS:
         url = f"https://github.com/Immutive/{repo}"
         try:
-            verdict, ok, summary, warnings, progress, skill = inspect(repo, sha, edition, now.date())
+            verdict, ok, summary, warnings, progress, skill, shared = inspect(repo, sha, edition, now.date())
         except READ_ERRORS as exc:
             print(f"::error::{repo} 取得または解析に失敗 ({type(exc).__name__})")
             lines.append(f"| {repo} | 未確認 | 取得失敗・再実行が必要 |")
@@ -177,11 +201,16 @@ def report(sha, edition, now, changed):
             errors = True
         elif not skill.endswith(" 一致"):
             warnings.append("共通開発手順の固定版と配置を確認してください")
+        if shared is None:
+            print(f"::error::{repo} 品質報告の正本または製品の取得に失敗")
+            errors = True
+        elif not shared.endswith(" 一致"):
+            warnings.append("品質報告の固定版と配置を確認してください")
         if not ok and (now - changed).days >= 7:
             verdict += "・改訂後7日以上"
         if not ok or warnings:
             print(f"::warning::{repo} 方針または管理項目の確認が必要です")
-        lines.append(f"| [{repo}]({url}) | {verdict} | {summary} ・ 開発手順 {skill or '未確認'} ・ 指摘 {len(warnings)} |")
+        lines.append(f"| [{repo}]({url}) | {verdict} | {summary} ・ 開発手順 {skill or '未確認'} ・ 品質報告 {shared or '未確認'} ・ 指摘 {len(warnings)} |")
         for warning in warnings[:20]:
             message = re.sub(r"#([0-9]+)", rf"[#\1]({url}/issues/\1)", warning)
             notes.append(f"- {repo}　{message}")
@@ -226,7 +255,9 @@ def main():
     args = parser.parse_args()
     sha, edition = revision()
     if args.check:
-        print(edition, sha)
+        shared = quality.revision(ROOT)
+        quality.snapshot(ROOT, shared)
+        print(edition, sha, "quality", shared)
         return
     changed = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", sha]))
     message, errors = report(sha, edition, datetime.now(timezone.utc), datetime.fromtimestamp(changed, timezone.utc))

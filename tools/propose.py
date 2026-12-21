@@ -1,10 +1,11 @@
-"""製品 HEAD の2ファイルを読み、方針採用 PR に必要な差分だけを JSON で返す。"""
+"""製品 HEAD の固定文書と品質報告ファイルを読み、方針採用 PR に必要な差分だけを JSON で返す。"""
 import argparse
 import json
 from pathlib import Path
 import re
 import subprocess
 
+import quality
 from process import prose
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,20 +133,43 @@ def propose(repo, files, sha, edition) -> dict[str, str]:
     return {AGENTS: replace_once(agents, current, target), TEMPLATE: replace_once(template, current, target)}
 
 
+def product_files(root, base):
+    # ls-tree で不在と読み込み失敗を区別し、リンクやサブモジュールの置換を防ぐ。
+    paths = FILES + quality.PATHS
+    entries = git(root, "ls-tree", "-r", base, "--", *paths).splitlines()
+    found = {}
+    for entry in entries:
+        meta, name = entry.split("\t", 1)
+        if not meta.startswith("100644 blob ") or name not in paths or name in found:
+            raise ValueError("対象外のファイル種別またはパスです")
+        found[name] = git(root, "show", "--no-textconv", f"{base}:{name}")
+    if not set(FILES) <= found.keys():
+        raise ValueError("製品の方針ファイルが不足しています")
+    return found
+
+
+def plan(repo, base, files):
+    sha, edition = revision()
+    shared = quality.revision(ROOT)
+    changes = propose(repo, {p: files[p] for p in FILES}, sha, edition)
+    local = {p: text for p, text in files.items() if p not in FILES}
+    updates = quality.propose(ROOT, local, shared)
+    name = branch(sha) if changes else "automation/quality-" + shared[:12]
+    return dict(sha=sha, edition=edition, base=base, quality=shared,
+                branch=name if changes or updates else None, files={**changes, **updates})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("repo", choices=REPOS)
     args = parser.parse_args(argv)
     try:
-        sha, edition = revision()
         base = git(args.root, "rev-parse", "--verify", "HEAD").strip()
-        files = {path: git(args.root, "show", "--no-textconv", f"{base}:{path}") for path in FILES}
-        updates = propose(args.repo, files, sha, edition)
+        result = plan(args.repo, base, product_files(args.root, base))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
-    print(json.dumps(dict(sha=sha, edition=edition, base=base, branch=branch(sha), files=updates),
-                     ensure_ascii=False))
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
