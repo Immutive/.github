@@ -1,14 +1,14 @@
 name: Monorepo adoption audit
 on:
   pull_request:
-    paths: ['tools/monorepo*.py', '.agents/skills/immutive-development/SKILL.md', '.github/workflows/policy.yml', 'tools/test_monorepo.py', '.github/workflows/monorepo-policy.yml', 'quality/**', 'policy/**']
+    paths: ['tools/monorepo*.py', 'tools/policy_target.py', 'tools/test_policy_target.py', '.agents/skills/immutive-development/SKILL.md', '.github/workflows/policy.yml', 'tools/test_monorepo.py', '.github/workflows/monorepo-policy.yml', 'quality/**', 'policy/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   audit:
-    # The scheduled audit stays in policy.yml. PRs use an immutable migration input.
-    if: github.event_name == 'pull_request' || vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
+    # Only policy.yml can update the tracker. This job is read-only.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -16,19 +16,29 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - id: routing
+        run: python3 -B tools/policy_target.py >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.routing.outputs.target == 'monorepo'
         with:
           repository: Immutive/Immutive
-          ref: ${{ github.event_name == 'pull_request' && '22e16b6055e0adb3ef17409b9d5cad062f5a8217c019f7b9747f0dbd83932ace' || 'main' }}
+          ref: main
           path: downstream
           persist-credentials: false
-      - name: Compare reviewed pins and quality sources
+      - name: Compare proposed policy with the adopted main
+        if: github.event_name == 'pull_request' && steps.routing.outputs.target == 'monorepo'
         shell: bash
         run: |
           python3 -B -m unittest discover -s tools -p test_monorepo.py
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            python3 -B tools/monorepo.py downstream > "$RUNNER_TEMP/plan.json"
-            python3 -c "import json,sys; print(sorted(json.load(open(sys.argv[1]))['files']))" "$RUNNER_TEMP/plan.json"
-          else
-            python3 -B tools/monorepo.py downstream --check
-          fi
+          python3 -B tools/monorepo.py downstream > "$RUNNER_TEMP/plan.json"
+          python3 -c "import json,sys; print(sorted(json.load(open(sys.argv[1]))['files']))" "$RUNNER_TEMP/plan.json"
+      - name: Inspect the monorepo without updating the tracker
+        if: github.event_name == 'workflow_dispatch' && steps.routing.outputs.target == 'monorepo'
+        run: python3 -B tools/monorepo_audit.py downstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Inspect the separate repositories without updating the tracker
+        if: github.event_name == 'workflow_dispatch' && steps.routing.outputs.target == 'legacy'
+        run: python3 -B tools/audit.py
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -22,11 +22,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: python3 -B tools/policy_target.py
       - run: python3 -m unittest discover -s tools
       - run: python3 tools/audit.py --check
   audit:
     needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'Immutive/.github'
     concurrency: immutive-policy-audit
     permissions:
       contents: read
@@ -39,19 +40,21 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - if: vars.IMMUTIVE_POLICY_TARGET != 'monorepo'
+      - id: routing
+        run: python3 -B tools/policy_target.py >> "$GITHUB_OUTPUT"
+      - if: steps.routing.outputs.target == 'legacy'
         run: python3 tools/audit.py --publish
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
+        if: steps.routing.outputs.target == 'monorepo'
         with:
           repository: Immutive/Immutive
           ref: main
           path: downstream
           persist-credentials: false
-      - if: vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
+      - if: steps.routing.outputs.target == 'monorepo'
         run: python3 tools/monorepo_audit.py downstream --publish
         env:
           GH_TOKEN: ${{ github.token }}
-          IMMUTIVE_POLICY_TARGET: ${{ vars.IMMUTIVE_POLICY_TARGET }}
+          IMMUTIVE_POLICY_TARGET: ${{ steps.routing.outputs.target }}

@@ -146,6 +146,11 @@ def submit_after_switch(root, assessment):
     base, docs = checkout(root)
     updated = review(reconcile(base, docs), assessment)
     require(submit.gh("repos/Immutive/Immutive/commits/main")["sha"] == base, "Not adopted on main")
+    active = submit.gh("repos/Immutive/Immutive/pulls?state=open&base=main&per_page=100")
+    require(len(active) < 100 and not any(
+        (p["head"].get("repo") or {}).get("full_name") == "Immutive/Immutive"
+        and p["head"]["ref"].startswith("automation/adopt-") for p in active),
+        "Reconcile open adoption PRs or incomplete pagination before submitting")
     return submit.submit(TARGET, updated)
 
 
