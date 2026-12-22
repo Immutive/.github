@@ -20,6 +20,12 @@ TREE, COMMIT = {"sha": "d" * 40}, {"sha": "e" * 40}
 
 
 class SubmitTest(unittest.TestCase):
+    def setUp(self):
+        # These tests explicitly exercise the legacy route used during a rollback.
+        route = patch("submit.policy_target.read", return_value="legacy")
+        route.start()
+        self.addCleanup(route.stop)
+
     @patch("submit.Path.read_text", return_value=json.dumps(REVIEW))
     @patch("submit.subprocess.check_output", return_value=json.dumps(PLAN).encode())
     def test_default_json_without_gh(self, run, read):

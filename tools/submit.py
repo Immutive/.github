@@ -8,6 +8,7 @@ import sys
 
 import propose
 import quality
+import policy_target
 
 
 REFS = {"StructuralView": "Refs #206 POLICY", "ValueCollections": "Refs #7"}
@@ -75,6 +76,9 @@ def policy_head():
 
 
 def submit(repo, plan):
+    target = policy_target.read()
+    if repo not in ({"Immutive"} if target == "monorepo" else set(REFS)):
+        raise ValueError("反映先が有効な監査設定と一致しません")
     root = f"repos/Immutive/{repo}"
     branch, base = plan["branch"], plan["base"]
     main = gh(f"{root}/commits/main")
