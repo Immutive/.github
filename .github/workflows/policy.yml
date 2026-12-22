@@ -39,6 +39,19 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 tools/audit.py --publish
+      - if: vars.IMMUTIVE_POLICY_TARGET != 'monorepo'
+        run: python3 tools/audit.py --publish
         env:
           GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
+        with:
+          repository: Immutive/Immutive
+          ref: main
+          path: downstream
+          persist-credentials: false
+      - if: vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
+        run: python3 tools/monorepo_audit.py downstream --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMMUTIVE_POLICY_TARGET: ${{ vars.IMMUTIVE_POLICY_TARGET }}

@@ -1,16 +1,13 @@
 name: Monorepo adoption audit
 on:
   pull_request:
-    paths: ['tools/monorepo.py', 'tools/test_monorepo.py', '.github/workflows/monorepo-policy.yml', 'quality/**', 'policy/**']
+    paths: ['tools/monorepo*.py', '.agents/skills/immutive-development/SKILL.md', '.github/workflows/policy.yml', 'tools/test_monorepo.py', '.github/workflows/monorepo-policy.yml', 'quality/**', 'policy/**']
   workflow_dispatch:
-  schedule:
-    - cron: '40 22 * * 0'
 permissions:
   contents: read
 jobs:
   audit:
-    # A PR tests the pinned migration input. Scheduled audits only start after
-    # the owner switches both policy consumers to the monorepo.
+    # The scheduled audit stays in policy.yml. PRs use an immutable migration input.
     if: github.event_name == 'pull_request' || vars.IMMUTIVE_POLICY_TARGET == 'monorepo'
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -22,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Immutive/Immutive
-          ref: ${{ github.event_name == 'pull_request' && 'e7279bf46028c5196e05d5977062310b5560ff78f5c8f78c21a5dafbf135b2eb' || 'main' }}
+          ref: ${{ github.event_name == 'pull_request' && '22e16b6055e0adb3ef17409b9d5cad062f5a8217c019f7b9747f0dbd83932ace' || 'main' }}
           path: downstream
           persist-credentials: false
       - name: Compare reviewed pins and quality sources
