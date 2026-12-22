@@ -2,6 +2,8 @@
 
 .NET のイミュータブルなモデルを安全に作成し、比較・編集するためのライブラリ群です。
 
+[製品ガイド（日本語）](https://immutive.github.io/Immutive/ja/) ・ [English](https://immutive.github.io/Immutive/)
+
 [モノレポ](https://github.com/Immutive/Immutive) ・ [開発計画](https://github.com/Immutive/Immutive/issues/6) ・ [Issue・PR](https://github.com/Immutive/Immutive/issues) ・ [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md)
 
 | 製品 | できること |
