@@ -8,9 +8,9 @@
 
 | 製品 | できること |
 |---|---|
-| [StructuralView](https://github.com/Immutive/Immutive/tree/main/products/StructuralView) | スキーマから表示、比較、編集を組み立てる。[利用ガイド](https://immutive.github.io/StructuralView/ja/) |
+| [StructuralView](https://github.com/Immutive/Immutive/tree/main/products/StructuralView) | スキーマから表示、比較、編集を組み立てる。[利用ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |
 | [Invariants](https://github.com/Immutive/Immutive/tree/main/products/StructuralView/src/Immutive.Invariants) | 生成時にモデルの不変条件を確認する |
-| [ValueCollections](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections) | 値として比較できる不変コレクションを使う。[配布済みの版](https://github.com/Immutive/ValueCollections/releases) |
+| [ValueCollections](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections) | 値として比較できる不変コレクションを使う。[利用例](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections/examples) |
 | [Immutability](https://github.com/Immutive/Immutive/tree/main/products/Immutability) | 可変状態と確認できない型をビルド時に診断する。開発中の未公開候補 |
 
-Development, issues and pull requests for all four products are now in [Immutive/Immutive](https://github.com/Immutive/Immutive). [StructuralView](https://github.com/Immutive/StructuralView) and [ValueCollections](https://github.com/Immutive/ValueCollections) retain earlier discussions and releases.
+Development, issues and pull requests for all four products are now in [Immutive/Immutive](https://github.com/Immutive/Immutive).
