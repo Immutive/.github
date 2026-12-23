@@ -6,9 +6,17 @@
 |---|---|---|
 | StructuralView | Immutive.StructuralView とその .Validation、.Editing、.Blazor、.WinForms、.Wpf | `structuralview/vX.Y.Z` |
 | Invariants | Immutive.Invariants | `invariants/vX.Y.Z` |
-| ValueCollections | Immutive.ValueCollections | `vX.Y.Z` |
+| ValueCollections | Immutive.ValueCollections | `valuecollections/vX.Y.Z` |
+| Immutability | Immutive.Immutability | `immutability/vX.Y.Z`（予約、現状はリハーサルのみ） |
 
-同梱する生成器と Analyzer は親と同じ版にする。過去のタグを移動しない。各リポジトリの `eng/products.json` で配布集合とタグを確認し、ビルド定義、実際の nuspec、配布するファイルを突き合わせる。別製品から内部型を呼び出さない。共有ソースを変更した場合は全コンパイル先を評価する。リポジトリの分割や統合で版をリセットしない。
+同梱する生成器と Analyzer は親と同じ版にする。過去のタグを移動しない。[モノレポの台帳](https://github.com/Immutive/Immutive/blob/main/eng/products.json) で配布集合とタグを確認し、ビルド定義、実際の nuspec、配布するファイルを突き合わせる。別製品から内部型を呼び出さない。共有ソースを変更した場合は全コンパイル先を評価する。リポジトリの分割や統合で版をリセットしない。
+
+## GitHub Releases を製品別の配布記録にする
+
+- 安定版は製品・版ごとに1件を作る。タイトルは「製品名 X.Y.Z」、タグは上表の製品別タグを使う。旧単独リポジトリの `vX.Y.Z` は当時の記録として保持する。旧版の一覧非表示・非推奨化によって版番号を再利用しない。RC は下記の非公開経路に限定する。
+- 変更点を利用者の視点で日英で記す。対象者、更新する理由、破壊的変更と移行方法、必要な依存版、既知の制約、未確認項目、版に対応するガイドと品質報告を示す。変更比較の起点には同じ製品の直前の安定版を使う。全製品の最新を表すタグや `/releases/latest` を製品の導入先にしない。
+- [配布候補の準備と確認](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)で検査した原本一式、製品別の台帳、ハッシュ、パッケージごとの品質記録を対応付ける。公開前の下書きで、承認したコミット・タグ案・資産の過不足を照合する。公開後は再取得して照合する。誤った公開物を差し替えない。
+- GitHub Release と NuGet.org の公開状態を別々に表示する。NuGet.org への案内は公開後の取得確認が済んだ版だけに付ける。下書きの生成、タグの作成、Release の公開、NuGet.org への送信はそれぞれ区別する。モノレポの現在の自動化は候補作成・検査まで。
 
 ## 更新を判断する
 
