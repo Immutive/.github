@@ -1,18 +1,18 @@
-# Immutive の開発
+# Immutive の組織プロフィール
 
-[共通開発方針](policy/development.md)で、版ごとの保証範囲、設計と検証、作業の追跡方法を定めています。
+GitHub に表示する[組織プロフィール](profile/README.md)をここで管理します。
 
-| やりたいこと | 参照先 |
+4製品の開発は [Immutive/Immutive](https://github.com/Immutive/Immutive) に集約しました。[開発手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md)から共通方針と製品別の検査を確認できます。新しい課題は[モノレポの Issue](https://github.com/Immutive/Immutive/issues)に登録してください。
+
+## 移行前の記録
+
+[移行記録](https://github.com/Immutive/Immutive/issues/3) ・ [開発効率の評価](https://github.com/Immutive/Immutive/issues/13) ・ [品質評価の計画](https://github.com/Immutive/Immutive/issues/39)
+
+以下は[集約前の確定版](https://github.com/Immutive/.github/tree/598f8925520b1ab4b8652cfa4cc03a8edffb79e9)です。当時の判断や結果の再確認に使います。
+
+| 対象 | 原本と検証根拠 |
 |---|---|
-| 配布対象と採番を決め、公開前に試す | [製品別の公開方針](docs/releases.md) ・ [履歴・容量評価](docs/release-evaluation.md) ・ [適用状況 #17](https://github.com/Immutive/.github/issues/17) |
-| 開発サイクルと検査の待ち時間を見直す | [改善の進め方](docs/cycle.md) ・ [40件の基準](docs/cycle/history.md) ・ [評価と採否 #14](https://github.com/Immutive/.github/issues/14) |
-| 仕様の根拠を点検し、見逃しと負担を測る | [判別例とレビューの手順](docs/development.md#仕様の妥当性を確かめる) ・ [履歴比較](docs/review/README.md) ・ [追跡 #12](https://github.com/Immutive/.github/issues/12) |
-| 作業を再開して要求から検証結果をたどる | [開発スキル](.agents/skills/immutive-development/SKILL.md) ・ [製品での使い方と更新](docs/development.md) ・ [改善の追跡](https://github.com/Immutive/.github/issues/5) |
-| 4製品の開発・新規 Issue | [Immutive/Immutive](https://github.com/Immutive/Immutive) ・ [引継ぎ](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) |
-| StructuralView・Invariants の開発を始める | [開発手順](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/AGENTS.md) ・ [旧ロードマップ](https://github.com/Immutive/StructuralView/issues/16) |
-| ValueCollections の開発を始める | [開発手順](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/AGENTS.md) ・ [旧進捗](https://github.com/Immutive/ValueCollections/issues/7) |
-| 品質報告書の検査と共通実装を更新する | [品質保証・実装の正本](docs/quality.md) ・ [適用計画と試行結果](https://github.com/Immutive/.github/issues/8) |
-| 方針を改訂し、製品への影響を確認する | [改訂・監査の手順](docs/monorepo.md) ・ [更新 PR の生成](tools/monorepo.py) |
-| 未反映や管理漏れを調べる | [共通の追跡 Issue](https://github.com/Immutive/.github/issues/1) ・ [監査の実行履歴](https://github.com/Immutive/.github/actions/workflows/policy.yml) |
-
-採用版はモノレポの開発手順と PR テンプレートで固定します。製品別の検査・採番・配布判断を維持します。
+| 共通方針と適用状況 | [第8版](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/policy/development.md) ・ [監査手順](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/monorepo.md) ・ [監査記録](https://github.com/Immutive/.github/issues/1) |
+| 仕様レビューと開発サイクル | [判別例・採点](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/review/README.md) ・ [40件の測定結果](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/cycle/history.md) |
+| パッケージの品質保証 | [検査・比較条件](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/quality.md) ・ [共通実装](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/quality/report.py) ・ [試行結果](https://github.com/Immutive/.github/issues/8) |
+| 版管理と非公開 RC | [旧運用条件](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/releases.md) ・ [容量評価](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/docs/release-evaluation.md) ・ [保持処理](https://github.com/Immutive/.github/blob/598f8925520b1ab4b8652cfa4cc03a8edffb79e9/tools/rc_retention.py) ・ [検証記録](https://github.com/Immutive/.github/issues/17) |
