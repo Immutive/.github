@@ -7,7 +7,7 @@
 | StructuralView | Immutive.StructuralView とその .Validation、.Editing、.Blazor、.WinForms、.Wpf | `structuralview/vX.Y.Z` |
 | Invariants | Immutive.Invariants | `invariants/vX.Y.Z` |
 | ValueCollections | Immutive.ValueCollections | `valuecollections/vX.Y.Z` |
-| Immutability | Immutive.Immutability | `immutability/vX.Y.Z`（予約、現状はリハーサルのみ） |
+| Immutability | Immutive.Immutability | `immutability/vX.Y.Z`（予約。下記のプレビュー1版を除きリハーサルのみ） |
 
 同梱する生成器と Analyzer は親と同じ版にする。過去のタグを移動しない。[モノレポの台帳](https://github.com/Immutive/Immutive/blob/main/eng/products.json) で配布集合とタグを確認し、ビルド定義、実際の nuspec、配布するファイルを突き合わせる。別製品から内部型を呼び出さない。共有ソースを変更した場合は全コンパイル先を評価する。リポジトリの分割や統合で版をリセットしない。
 
@@ -17,6 +17,13 @@
 - 変更点を利用者の視点で日英で記す。対象者、更新する理由、破壊的変更と移行方法、必要な依存版、既知の制約、未確認項目、版に対応するガイドと品質報告を示す。変更比較の起点には同じ製品の直前の安定版を使う。全製品の最新を表すタグや `/releases/latest` を製品の導入先にしない。
 - [配布候補の準備と確認](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)で検査した原本一式、製品別の台帳、ハッシュ、パッケージごとの品質記録を対応付ける。公開前の下書きで、承認したコミット・タグ案・資産の過不足を照合する。公開後は再取得して照合する。誤った公開物を差し替えない。
 - GitHub Release と NuGet.org の公開状態を別々に表示する。NuGet.org への案内は公開後の取得確認が済んだ版だけに付ける。下書きの生成、タグの作成、Release の公開、NuGet.org への送信はそれぞれ区別する。モノレポの現在の自動化は候補作成・検査まで。
+
+### Immutability の初回プレビュー
+
+[Immutive.Immutability 1.0.0-preview.1](https://github.com/Immutive/Immutive/issues/16) に限り、検証済みの `.nupkg` を Immutive/Immutive の GitHub Release に添付して試用向けに配布できる。初回安定版の採否と互換性の基準は別途決める。RC の非公開規則は維持し、このプレビューでは GitHub Packages、NuGet.org、Pages への公開を行わない。
+
+1. 下記の公開前検査を行い、検証した `main` の完全なコミット SHA を `target_commitish`、タグ案 `immutability/v1.0.0-preview.1` を `tag_name` として、`draft=true`、`prerelease=true` の下書きを作る。既存の同名タグがあれば停止する。公開承認前にタグを作成しない。
+2. 下書きの日英の説明、対象 SHA、タグ案、添付原本、SHA-256 と品質記録を照合し、この版の公開について明示的な承認を得る。承認後に同じ SHA でタグを作成し、同じ下書きをプレリリースとして公開する。公開後にタグの参照先と再取得した添付物を照合する。
 
 ## 更新を判断する
 
