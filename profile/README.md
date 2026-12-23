@@ -11,6 +11,6 @@
 | [ValueCollections](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections) | 不変コレクションを中身で比べる。[利用ガイド](https://immutive.github.io/Immutive/ValueCollections/ja/) ・ [利用例](https://github.com/Immutive/Immutive/tree/main/products/ValueCollections/examples) |
 | [Immutability](https://github.com/Immutive/Immutive/tree/main/products/Immutability) | データ構造の不変性をビルドの合格条件にする。[開発版ガイド](https://immutive.github.io/Immutive/Immutability/ja/) |
 
-[モノレポ](https://github.com/Immutive/Immutive) ・ [開発計画](https://github.com/Immutive/Immutive/issues/6) ・ [Issue・PR](https://github.com/Immutive/Immutive/issues) ・ [共通開発方針](https://github.com/Immutive/.github/blob/main/policy/development.md)
+[モノレポ](https://github.com/Immutive/Immutive) ・ [開発計画](https://github.com/Immutive/Immutive/issues/6) ・ [Issue・PR](https://github.com/Immutive/Immutive/issues) ・ [共通開発方針](https://github.com/Immutive/Immutive/blob/main/policy/development.md)
 
 Development, issues and pull requests for all four products are now in [Immutive/Immutive](https://github.com/Immutive/Immutive).
